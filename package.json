@@ -21,9 +21,18 @@
     "path": "^0.12.7",
     "pg": "^8.14.1"
   },
+  "bin": {
+    "findDuplicates": "findDuplicates.js"
+  },
   "pkg": {
     "assets": [
-      "node_modules/lmdb/*.node"
-    ]
+       "node_modules/lmdb/prebuilds/**/*"
+    ],
+    "targets": [ 
+      "node18-macos-x64",
+      "node18-linux-x64",
+      "node18-win-x64"
+    ],
+    "outputPath": "dist"
   }
 }

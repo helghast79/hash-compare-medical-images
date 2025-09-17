@@ -9,29 +9,37 @@ const crypto = require('crypto')
 const dicomParser = require('dicom-parser')
 const cliProgress = require('cli-progress')
 
-// Parse CLI arguments for folder and flags
+// Parse CLI arguments for folders and flags
 let outputFile = null
-let folder = null
+let folders = []
 let communicate = false
 let communicateHash = false
 
 for (let i = 2; i < process.argv.length; i++) {
-    if (process.argv[i] === '-f' && process.argv[i + 1]) {
+    const arg = process.argv[i]
+
+    if (arg === '-f' && process.argv[i + 1]) {
         outputFile = process.argv[i + 1]
         i++
-    } else if (process.argv[i] === '-c') {
+
+    } else if (arg === '-c') {
         communicate = true
-    } else if (process.argv[i] === '-ch') {
+
+    } else if (arg === '-ch') {
         communicateHash = true
-    } else if (!folder && !process.argv[i].startsWith('-')) {
-        folder = path.resolve(process.argv[i])
+
+    } else if (!arg.startsWith('-')) {
+        folders.push(path.resolve(arg))
     }
 }
 
-if (!folder) {
-    console.error('Usage: node findDuplicatesInFolder.js <folder> [-f <outputfile>] [-c] [-ch]')
+if (folders.length === 0) {
+    console.error('Usage: node findDuplicatesInFolder.js <folder1> [folder2 ...] [-f <outputfile>] [-c] [-ch]')
     process.exit(1)
 }
+
+// Remove nested folders to avoid processing subfolders multiple times
+folders = removeNestedFolders(folders)
 
 const progressBar = (!communicate && !communicateHash) ? new cliProgress.SingleBar({
     format: 'Processing [{bar}] {percentage}% | {value}/{total} files',
@@ -39,6 +47,24 @@ const progressBar = (!communicate && !communicateHash) ? new cliProgress.SingleB
     barIncompleteChar: '░',
     hideCursor: true
 }) : null
+
+
+
+function removeNestedFolders(folders) {
+    // Normaliza e ordena os paths por comprimento (mais curtos primeiro)
+    const sorted = folders.map(f => path.resolve(f)).sort((a, b) => a.length - b.length)
+    const result = []
+
+    for (const folder of sorted) {
+        const isSubfolder = result.some(parent => folder.startsWith(parent + path.sep))
+        if (!isSubfolder) {
+            result.push(folder)
+        }
+    }
+
+    return result
+}
+
 
 function hashBuffer(buffer) {
     return crypto.createHash('sha256').update(buffer).digest('hex')

@@ -1,0 +1,12 @@
+//Create a config.json file with the schema below
+{
+    "orthanc": {
+        "url": "http://localhost:8042",
+        "username": "userIfNeeded",
+        "password": "passwordIfNeeded"
+    },
+    "database": {
+        "type": "mongodb",
+        "connectionString": "mongodb://mongodbUserName:mogoDb@localhost:27017/databaseName"
+    }
+}

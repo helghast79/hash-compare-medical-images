@@ -3,14 +3,19 @@ const fsPromises = require('fs/promises')
 const path = require('path')
 const cliProgress = require('cli-progress')
 const os = require('os')
-const { open } = require('lmdb')
 const crypto = require('crypto')
 const dicomParser = require('dicom-parser')
+
+const isPkg = typeof process.pkg !== 'undefined'
+const baseDir = isPkg ? path.dirname(process.execPath) : __dirname
+const dbPath = path.join(baseDir, 'dicom_db')
+const { open } = require('lmdb')
+
 
 const validExtensions = ['.dcm', '.dicom']
 
 // path to the database
-const dbPath = path.resolve(__dirname, 'dicom_db')
+//const dbPath = path.resolve(__dirname, 'dicom_db')
 
 // remove existing database if it exists
 if (fs.existsSync(dbPath)) {
@@ -70,7 +75,11 @@ let startTime = Date.now()
 
         await scanAndIndexFiles(folders)
 
+        // Group and print duplicates by hash
+        await printGroupsByHash()
+
     } catch (error) {
+        console.log('Error during processing:', error.message)
 
     }finally {
         
@@ -190,7 +199,7 @@ async function scanAndIndexFiles(folders) {
     bar.stop()
 
     if (errors.length > 0) {
-        const errorLogPath = path.resolve(__dirname, 'scan-errors.log')
+        const errorLogPath = path.join(baseDir, 'scan-errors.log')
         fs.writeFileSync(errorLogPath, errors.map(e => `${e.filePath} :: ${e.message}`).join('\n'))
         console.log(`Erros registados em: ${errorLogPath}`)
     }
@@ -296,5 +305,34 @@ async function processDicom(filePath) {
     } catch (err) {
         // ficheiro não é DICOM ou parsing falhou
         return null
+    }
+}
+
+/**
+ * Group entries by hash and print each group
+ */
+async function printGroupsByHash() {
+    const hashGroups = {}
+
+    for (const { key, value } of db.getRange()) {
+        if (!value || !value.hash) continue
+        if (!hashGroups[value.hash]) {
+            hashGroups[value.hash] = []
+        }
+        hashGroups[value.hash].push({ filePath: key, ...value })
+    }
+
+    let groupCount = 0
+    for (const [hash, group] of Object.entries(hashGroups)) {
+        if (group.length > 1) {
+            groupCount++
+            console.log(`\nGroup #${groupCount} (hash: ${hash}, count: ${group.length}):`)
+            group.forEach(entry => {
+                console.log(`  ${entry.filePath}`)
+            })
+        }
+    }
+    if (groupCount === 0) {
+        console.log('No duplicate groups found.')
     }
 }
